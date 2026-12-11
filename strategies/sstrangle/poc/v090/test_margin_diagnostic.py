@@ -36,3 +36,35 @@ def test_runtime_receipt_survives_missing_metadata_and_is_bounded():
     assert len(stats)==17 and max(map(len,stats.values()))<=180
     raw=''.join(stats['MD'+str(i).zfill(2)] for i in range(16))[:int(stats['MDlen'])]
     assert json.loads(raw)['error']=='AttributeError'
+
+
+def test_checkpoint_cannot_be_overwritten_by_later_or_legacy_writer(monkeypatch):
+    from . import margin_diagnostic as diagnostic
+    stats = {}
+    a = N(time='13:40', set_runtime_statistic=stats.__setitem__)
+    monkeypatch.setattr(diagnostic, 'margin_snapshot', lambda a, r: dict(time=a.time))
+    assert diagnostic.record_margin_state(a, 'M0', once=True, phase='on_data')
+    frozen = dict(stats)
+    a.time = '13:41'
+    assert diagnostic.record_margin_state(a, 'M0', once=True) is False
+    assert diagnostic.record_margin_state(a, 'M0') is False
+    assert stats == frozen
+    assert diagnostic.record_margin_state(a, 'M1', once=True, phase='order_fill')
+    def receipt(prefix):
+        return json.loads(''.join(stats[prefix+str(i).zfill(2)] for i in range(16))[:int(stats[prefix+'len'])])
+    assert receipt('M0') == dict(time='13:40', phase='on_data')
+    assert receipt('M1') == dict(time='13:41', phase='order_fill')
+
+
+def test_checkpoint_write_failure_can_be_retried_without_sealing(monkeypatch):
+    from . import margin_diagnostic as diagnostic
+    monkeypatch.setattr(diagnostic, 'margin_snapshot', lambda a, r: dict(time='13:40'))
+    stats = {}
+    def fail(key, value):
+        raise RuntimeError('simulated transport failure')
+    a = N(set_runtime_statistic=fail)
+    with pytest.raises(RuntimeError, match='simulated'):
+        diagnostic.record_margin_state(a, 'M0', once=True)
+    a.set_runtime_statistic = stats.__setitem__
+    assert diagnostic.record_margin_state(a, 'M0', once=True)
+    assert diagnostic.record_margin_state(a, 'M0', once=True) is False

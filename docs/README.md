@@ -1,6 +1,6 @@
 # Documentation guide
 
-Reviewed against source on 2026-11-07. Executor 1.2.0, feature engine 0.9.0 and diagnostic tooling 0.9.2 have independent version identities.
+The executor is 1.2.0, the feature engine is 0.9.0, and the C0 margin diagnostics are 0.9.3.
 
 | Task | Canonical reference |
 |---|---|
@@ -12,7 +12,7 @@ Reviewed against source on 2026-11-07. Executor 1.2.0, feature engine 0.9.0 and 
 | Access queues or export research data | [DuckDB/Parquet protocol](DUCKDB_MIGRATION.md) |
 | Develop and run checks | [CI and local tests](CI_CD.md) |
 | Navigate research code, contracts and reproduction | [Project handbook](PROJECT_HANDBOOK.md) |
-| Understand diagnostic source/receipts | [0.9.2 implementation](../strategies/sstrangle/poc/v092/README.md), [reviewed design](../strategies/sstrangle/research/design_20261107_v092/DESIGN.md) |
+| Understand diagnostic source/receipts | [0.9.3 implementation](../strategies/sstrangle/poc/v093/README.md), [reviewed design](../strategies/sstrangle/research/design_20261120_v093/DESIGN.md) |
 | Find present acceptance gaps and dated evidence | [Current work](CURRENT_WORK.md), [next steps](TODO.md) |
 | Understand omitted public artifacts | [Publication](../PUBLICATION.md) |
 | Review documentation coverage and limitations | [Audit inventory](DOCUMENTATION_AUDIT.md) |

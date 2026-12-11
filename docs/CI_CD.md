@@ -16,7 +16,7 @@ Strategy suites run in their own directories to preserve their import/configurat
 ```bash
 .venv/bin/python -m pytest strategies/sstrangle/poc/v088 \
   strategies/sstrangle/poc/v089 strategies/sstrangle/poc/v090 \
-  strategies/sstrangle/poc/v091 strategies/sstrangle/poc/v092 \
+  strategies/sstrangle/poc/v091 strategies/sstrangle/poc/v092 strategies/sstrangle/poc/v093 \
   strategies/sstrangle/research/design_20261030_v090
 ```
 
@@ -35,7 +35,7 @@ Both native CI jobs invoke bootstrap immediately after cache restore. Workspace-
 | Job | Checks |
 |---|---|
 | Rust | Pinned toolchain, cache/bootstrap, fmt, strict Clippy, all-target tests, locked release build |
-| Strategy matrix | Locked Python install; isolated S001/S002/SML01/SSTRANGLE suites; v088–v092/design checks in SSTRANGLE |
+| Strategy matrix | Locked Python install; isolated S001/S002/SML01/SSTRANGLE suites; v088–v093/design checks in SSTRANGLE |
 | Workspace-tools | Locked Python install, native bootstrap/build and storage/tool regressions |
 | Audit | cargo-audit 0.22.2 installed locked; audit committed dependency lock without advisory suppression |
 
