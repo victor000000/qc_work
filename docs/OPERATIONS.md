@@ -39,6 +39,7 @@ SIGINT/SIGTERM stop acquisition, allow up to 30 seconds for preparation and two 
 | Local timeout or API outage | Preserve cloud identity; inspect the exact remote execution. Do not infer that the account job stopped. |
 | Completed flag but missing orders/fees/stats | Treat publication as incomplete until required evidence arrives. Late end-of-algorithm errors invalidate apparent success. |
 | v092 missing/error/capacity/checksum receipt | Reject that planned evidence set; collect a new complete export/probe. Never relabel a later callback as pre-trigger. |
+| v093 conditional margin receipt absent | Verify the full native order archive and the configured callback window. The reader reports unobserved callbacks when the tape has zero corresponding events. Missing required or partial receipts fail review. [Reader](../strategies/sstrangle/poc/v093/README.md) |
 | Private/historical doc link unavailable | Check the publication boundary; public Git intentionally omits research data and runtime evidence. |
 
 ## Backup and migration

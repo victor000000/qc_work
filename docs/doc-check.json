@@ -11,7 +11,8 @@
     "docs/ARCHITECTURE.md",
     "docs/DOCUMENTATION_AUDIT.md",
     "strategies/sstrangle/poc/v091/README.md",
-    "strategies/sstrangle/poc/v092/README.md"
+    "strategies/sstrangle/poc/v092/README.md",
+    "strategies/sstrangle/poc/v093/README.md"
   ],
   "mixed": [
     "docs/PROJECT_HANDBOOK.md",
