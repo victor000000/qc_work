@@ -45,7 +45,7 @@ jobs:
       - run: python -m pip install --no-deps -e .
       - name: Run custom-axis and design regressions
         if: matrix.strategy == 'sstrangle'
-        run: python -m pytest strategies/sstrangle/poc/v088 strategies/sstrangle/poc/v089 strategies/sstrangle/poc/v090 strategies/sstrangle/poc/v091 strategies/sstrangle/poc/v092 strategies/sstrangle/research/design_20261030_v090
+        run: python -m pytest strategies/sstrangle/poc/v088 strategies/sstrangle/poc/v089 strategies/sstrangle/poc/v090 strategies/sstrangle/poc/v091 strategies/sstrangle/poc/v092 strategies/sstrangle/poc/v093 strategies/sstrangle/research/design_20261030_v090
       - name: Run isolated strategy tests
         working-directory: strategies/${{ matrix.strategy }}
         run: python -m pytest tests

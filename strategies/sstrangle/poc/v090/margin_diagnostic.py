@@ -29,15 +29,27 @@ def observe_margin_call(algorithm, requests):
     return requests
 
 
-def record_margin_state(algorithm, prefix):
-    """Bounded runtime receipt survives a fatal order-handler stop."""
+def record_margin_state(algorithm, prefix, *, once=False, phase=None):
+    """Bounded receipt; unique once=True prefixes preserve separate observations.
+
+    A phase is a caller label, not proof that a native margin scan followed it.
+    Seal only after all writes succeed; never share prefixes between phases.
+    """
+    sealed = getattr(algorithm, '_margin_receipt_sealed', set())
+    if prefix in sealed:
+        return False
     try:
         payload = margin_snapshot(algorithm, [])
     except Exception as exc:
         payload = dict(error=type(exc).__name__, detail=str(exc)[:200])
+    if phase is not None:
+        payload['phase'] = str(phase)
     raw = json.dumps(payload, separators=(',', ':'))
     if len(raw) > 2880:
         raw = json.dumps(dict(error='capacity', length=len(raw)))
     for i in range(16):
         algorithm.set_runtime_statistic(prefix + str(i).zfill(2), raw[i*180:(i+1)*180] or ' ')
     algorithm.set_runtime_statistic(prefix + 'len', str(len(raw)))
+    if once:
+        algorithm._margin_receipt_sealed = sealed | {prefix}
+    return True

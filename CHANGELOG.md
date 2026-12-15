@@ -3,6 +3,10 @@
 Reverse-chronological. Dates in local TZ. `git log` is the authoritative
 source; this file groups the changes that mattered.
 
+## C0 margin diagnostics 0.9.3 — 2026-11-20
+
+The new observer publishes readable account and reserve summaries. Its independent reader checks the native order archive before evaluating conditional liquidation receipts. The final cloud run verified both minute snapshots, preserved every control statistic and matched the control across 1,409 orders and 848 equity samples. [Design review](strategies/sstrangle/research/design_20261120_v093/DESIGN.md)
+
 ## Documentation review — 2026-11-07
 
 Current guides now distinguish executor 1.2.0, v090 feature engine and v092 diagnostics; correct authentication, CLI, cache bootstrap and hosted-CI boundaries; and inventory public/native prose. Dated research/release facts below are preserved. See [documentation coverage](docs/DOCUMENTATION_AUDIT.md) for exact verification scope and exclusions. This entry records documentation work, not a new trading/runtime release.

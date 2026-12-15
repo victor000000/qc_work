@@ -2,7 +2,7 @@
 
 A shared Rust executor schedules QuantConnect backtests from independent Python strategy projects. Each strategy has its own DuckDB queue and results. Cloud projects are mutable execution workspaces; the executor reconciles source files before creating each backtest and retains its immutable remote identity for collection/recovery.
 
-Current implementation: executor **1.2.0**, custom-axis feature engine **0.9.0**, and bounded diagnostic tooling **0.9.2**. These are separate version sequences. Diagnostics improve evidence collection; they do not establish margin/IV root causes or economic acceptance.
+The executor is **1.2.0**, the custom-axis feature engine is **0.9.0**, and the C0 margin diagnostics are **0.9.3**. The November 20 replay verified two account snapshots and matched the uninstrumented control across all 1,409 orders. [Diagnostic design and acceptance](strategies/sstrangle/research/design_20261120_v093/DESIGN.md)
 
 ## Start here
 
