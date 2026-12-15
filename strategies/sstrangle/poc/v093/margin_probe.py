@@ -40,13 +40,15 @@ def account_fields(algorithm):
 
 
 def request_fields(requests):
+    # symbol.value is the ticker in the native order tape. str(symbol) can return
+    # LEAN's internal ID instead when the contract is absent from its symbol cache.
     # LEAN supplies an indexed collection. Iterating a one-shot argument could
     # consume liquidation requests before the native handler receives them.
     count = len(requests)
     result = {"Request count": str(count)}
     if count == 1:
         request = requests[0]
-        result.update({"Request symbol": str(request.symbol), "Request quantity": str(request.quantity)})
+        result.update({"Request symbol": request.symbol.value, "Request quantity": str(request.quantity)})
     return result
 
 
@@ -61,7 +63,7 @@ def fill_fields(algorithm, event):
         stamp = stamp.replace(tzinfo=timezone.utc)
     return {
         "Order ID": str(event.order_id),
-        "Fill symbol": str(event.symbol),
+        "Fill symbol": event.symbol.value,
         "Fill quantity": str(event.fill_quantity),
         "Fill price": str(event.fill_price),
         "Fill UTC": stamp.astimezone(timezone.utc).isoformat(sep=" "),

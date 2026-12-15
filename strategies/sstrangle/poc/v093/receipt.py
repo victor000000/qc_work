@@ -1,6 +1,6 @@
 """Review 0.9.3 human-readable statistics against the full C0 native order tape."""
 import argparse
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from decimal import Decimal, InvalidOperation
 import json
 import re
@@ -10,6 +10,11 @@ from zoneinfo import ZoneInfo
 from strategies.sstrangle.poc.v092.probe import validate_plan
 from .margin_probe import COMMON, FILL, MONEY, PHASES
 from .native import read_orders
+
+
+# One side may carry whole seconds while the other keeps fractions. LEAN's native
+# event time is also a float, so even equal instants can differ by a microsecond.
+FILL_TIME_TOLERANCE = timedelta(seconds=1)
 
 
 def number(value):
@@ -49,6 +54,11 @@ def liquidations(orders):
                               datetime.fromtimestamp(event["time"], timezone.utc)))
     return tagged, fills
 
+
+def native_fill_exists(claimed, fills):
+    """Match order, symbol, quantity and price exactly, and time within one second."""
+    return any(claimed[:-1] == fill[:-1] and abs(claimed[-1] - fill[-1]) < FILL_TIME_TOLERANCE
+               for fill in fills)
 
 
 AMOUNT = r"(-?[0-9]+\.[0-9]{2})"
@@ -132,7 +142,7 @@ def checkpoint(stats, row, tagged, fills, zone):
     if phase == "on_order_event":
         claimed = (integer(fields["Order ID"]), fields["Fill symbol"], number(fields["Fill quantity"]),
                    number(fields["Fill price"]), utc_time(fields["Fill UTC"]))
-        if claimed not in fills:
+        if not native_fill_exists(claimed, fills):
             raise ValueError("Fill receipt disagrees with native margin-call events")
 
     return {

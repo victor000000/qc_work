@@ -10,7 +10,7 @@ import pytest
 
 from .build_probe import build
 from .native import read_orders
-from .receipt import checkpoint, liquidations
+from .receipt import checkpoint, liquidations, number
 
 
 PLAN = json.loads(Path(__file__).with_name("c0_plan.json").read_text())
@@ -20,8 +20,14 @@ SYMBOL = "SPXW  221115P03990000"
 
 
 def native_objects():
-    return N(symbol=SYMBOL, quantity=1), N(
-        fill_quantity=1, fill_price=40.05, order_id=1014, symbol=SYMBOL, utc_time=UTC_FILL,
+    class Symbol:
+        value = SYMBOL
+
+        def __str__(self):
+            return "SPXW 322MQXLBCZMWE|SPX 31"  # LEAN's form for an uncached symbol
+
+    return N(symbol=Symbol(), quantity=1), N(
+        fill_quantity=1, fill_price=40.05, order_id=1014, symbol=Symbol(), utc_time=UTC_FILL,
     )
 
 
@@ -152,6 +158,33 @@ def test_regular_fill_and_mismatched_margin_fill(strategy):
         checkpoint(stats, PLAN[3], [], [], NY)
 
 
+@pytest.mark.parametrize("receipt_us, native, accepted", [
+    (0, {}, True),
+    (0, {"time": 0.734}, True),
+    (734567, {"time": 0}, True),
+    (734567, {"time": 0.734567}, True),
+    (0, {"time": 1}, False),
+    (0, {"time": -1}, False),
+    (0, {"fillPrice": 40.10}, False),
+    (0, {"fillQuantity": 2}, False),
+    (0, {"symbolValue": "SPXW  221115P03970000"}, False),
+])
+def test_fill_time_precision_does_not_hide_a_genuine_fill(strategy, receipt_us, native, accepted):
+    a, stats = strategy
+    a.time = datetime(2022, 11, 15, 13, 41)
+    _, fill = native_objects()
+    fill.utc_time = UTC_FILL.replace(microsecond=receipt_us)
+    a.on_order_event(fill)
+    event = {"symbolValue": SYMBOL, "fillQuantity": 1, "fillPrice": 40.05, **native}
+    event["time"] = UTC_FILL.timestamp() + native.get("time", 0)
+    _, fills = liquidations([{"tag": "Margin Call", "time": UTC_FILL.isoformat(), "id": 1014, "events": [event]}])
+    if accepted:
+        assert checkpoint(stats, PLAN[3], [], fills, NY)["status"] == "observed"
+    else:
+        with pytest.raises(ValueError, match="disagrees"):
+            checkpoint(stats, PLAN[3], [], fills, NY)
+
+
 @pytest.mark.parametrize("mutation", ["missing", "extra", "amount", "time", "phase"])
 def test_incomplete_and_malformed_exports_rejected(strategy, mutation):
     a, stats = strategy
@@ -198,3 +231,58 @@ def test_archive_verifies_page_hash_identity_total_and_event(tmp_path):
     b["statistics"]["Total Orders"] = "0"
     with pytest.raises(ValueError, match="count"):
         read_orders(tmp_path, b)
+
+
+def test_callback_fixture_withdraws_once_and_both_callbacks_are_verified(tmp_path, monkeypatch):
+    here = Path(__file__).parent
+    out = tmp_path / "bundle"
+    build(here / "callback_fixture.py", here / "callback_plan.json", out)
+    monkeypatch.syspath_prepend(str(out))
+    monkeypatch.delitem(sys.modules, "margin_probe_v093", raising=False)
+    monkeypatch.setitem(sys.modules, "AlgorithmImports", N(QCAlgorithm=object, OptionRight=N(PUT="P")))
+    monkeypatch.setitem(sys.modules, "QuantConnect.Securities.Positions",
+                        N(ReservedBuyingPowerForPositionGroupParameters=lambda portfolio, group: None))
+    ns = {}
+    exec((out / "main.py").read_text(), ns)
+    a = ns["MarginCallbackFixture"]()
+    # Initialization only configures LEAN, so set the state it would leave behind.
+    a._v093_probe = ns["MarginProbe"](ns["_v093_plan"])
+    a.index, a.option, a.sold, a.withdrawn, a.margin_fills = "SPX", "SPXW", None, 0.0, 0
+    a.securities = {"SPX": N(price=3990)}
+    stats, orders, tag = {}, [], N(tag="callback fixture opening")
+    a.set_runtime_statistic = stats.__setitem__
+    a.market_order = lambda symbol, quantity, tag: orders.append((symbol, quantity, tag))
+    a.transactions = N(get_order_by_id=lambda _: tag)
+
+    class Portfolio:
+        cash = 203000.0
+        total_margin_used = 60000.0
+        positions = N(groups=[N(buying_power_model=N(
+            get_reserved_buying_power_for_position_group=lambda _: N(absolute_used_buying_power=60000)))])
+        total_portfolio_value = property(lambda self: self.cash - 3000)
+        margin_remaining = property(lambda self: self.total_portfolio_value - self.total_margin_used)
+        __getitem__ = lambda self, symbol: N(invested=True)
+
+        @property
+        def cash_book(self):
+            return {"USD": N(add_amount=lambda amount: setattr(self, "cash", self.cash + amount))}
+
+    a.portfolio = Portfolio()
+    day = datetime(2022, 11, 15)
+    chain = [N(symbol=f"P{k}", right="P", strike=k, expiry=day, bid_price=1, ask_price=2) for k in (3975, 3985, 3995)]
+    for minute in (30, 31, 39, 40, 41):
+        a.time = day + timedelta(hours=13, minutes=minute)
+        if minute == 41:
+            a.on_margin_call([native_objects()[0]])
+            tag.tag = "Margin Call"
+            a.on_order_event(native_objects()[1])
+        a.on_data(N(option_chains={"SPXW": chain}))
+    a.on_end_of_algorithm()
+    assert orders == [("P3985", -1, "callback fixture opening")]
+    assert a.withdrawn == 170000 and a.portfolio.total_portfolio_value == 30000
+    assert stats["Fixture margin fills"] == "1"
+    plan = json.loads((here / "callback_plan.json").read_text())
+    results = [checkpoint(stats, row, [UTC_FILL], [(1014, SYMBOL, 1, number(40.05), UTC_FILL)], NY) for row in plan]
+    assert [r["status"] for r in results] == ["observed"] * 4
+    assert results[1]["fields"]["Equity"] == "200000.00"  # observed before the withdrawal
+    assert results[2]["fields"]["Margin remaining"] == "-30000.00"
