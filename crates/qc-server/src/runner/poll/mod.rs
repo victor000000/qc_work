@@ -73,7 +73,11 @@ async fn poll_inner(
             continue; // Temporary read/rate-limit failure; retain the same ID/deadline.
         };
 
-        if let Some(bt_result) = r.backtest.as_ref() {
+        // A rejected read can still contain a stale result. Leave the
+        // execution pending just as for a response with no result.
+        if r.success
+            && let Some(bt_result) = r.backtest.as_ref()
+        {
             let new_progress = bt_result.progress;
             if (new_progress - progress).abs() > 0.01 {
                 tracing::debug!(
@@ -152,6 +156,73 @@ mod tests {
         assert_eq!(backtest.backtest_id, "existing");
         assert!(backtest.completed);
         assert_eq!(polls, 3);
+        server.await.unwrap();
+    }
+
+    #[tokio::test]
+    async fn mismatched_completed_payloads_do_not_finish_the_owned_execution() {
+        let (client, server) = mock_api_status(vec![
+            (
+                "/backtests/read",
+                200,
+                r#"{"success":true,"backtest":{"projectId":42,"backtestId":"other","completed":true}}"#,
+            ),
+            (
+                "/backtests/read",
+                200,
+                r#"{"success":true,"backtest":{"projectId":43,"backtestId":"owned","completed":true}}"#,
+            ),
+            (
+                "/backtests/read",
+                200,
+                r#"{"success":true,"backtest":{"projectId":42,"backtestId":"owned","completed":true}}"#,
+            ),
+        ])
+        .await;
+        let (response, _, polls) = poll_backtest_unlocked(
+            &client,
+            42,
+            "owned",
+            "matching-identity",
+            Duration::from_secs(1),
+            Duration::from_secs(10),
+        )
+        .await
+        .unwrap();
+        let backtest = response.backtest.unwrap();
+        assert_eq!(backtest.project_id, 42);
+        assert_eq!(backtest.backtest_id, "owned");
+        assert_eq!(polls, 3);
+        server.await.unwrap();
+    }
+
+    #[tokio::test]
+    async fn rejected_completion_is_ignored_until_a_successful_legacy_read() {
+        let (client, server) = mock_api_status(vec![
+            (
+                "/backtests/read",
+                200,
+                r#"{"success":false,"backtest":{"backtestId":"owned","completed":true}}"#,
+            ),
+            (
+                "/backtests/read",
+                200,
+                r#"{"success":true,"backtest":{"completed":true}}"#,
+            ),
+        ])
+        .await;
+        let (response, _, polls) = poll_backtest_unlocked(
+            &client,
+            42,
+            "owned",
+            "legacy-read",
+            Duration::from_secs(1),
+            Duration::from_secs(10),
+        )
+        .await
+        .unwrap();
+        assert!(response.success);
+        assert_eq!(polls, 2);
         server.await.unwrap();
     }
 

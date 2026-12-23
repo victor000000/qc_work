@@ -22,6 +22,13 @@ Strategy suites run in their own directories to preserve their import/configurat
 
 Older adversarial suites intentionally demonstrate old-version defects and are not part of current green acceptance. Public synthetic fixtures stand in for omitted private historical order data; they do not reproduce that market history.
 
+## Troubleshooting a clean build
+
+- If uv reports permission denied in its cache, run `UV_CACHE_DIR="$PWD/.local/uv-cache" bash scripts/setup.sh` to use a writable cache inside the ignored directory.
+- If a strategy import fails, run setup from the repository root. Use an absolute interpreter path for `QC_PYTHON` because the check script changes directories.
+- If the CLI cannot load `libduckdb.so`, run `bash scripts/bootstrap_duckdb.sh --release` and `cargo build --release --locked`, then retry `./target/release/qc-backtest-server --version`. Keep the binary with its matching runtime.
+- To isolate polling failures run `cargo test --locked runner::poll::tests`. Leave ignored tests disabled. See [recovery](OPERATIONS.md) for rejected or mismatched reads.
+
 ## Native dependency cache correctness
 
 DuckDB Python is 1.5.6; Rust `duckdb`/`libduckdb-sys` is 1.10506.1. `.cargo/config.toml` enables the dependency's version-specific native download. A restored Cargo fingerprint can outlive its downloaded library. `bash scripts/bootstrap_duckdb.sh` clears only that package's build artifacts and builds it with `--locked`, forcing native setup/copy to run. An existing matching release archive can be reused. `--offline` prevents Cargo registry access, but upstream native setup may still need HTTP if its archive is absent.
@@ -30,13 +37,13 @@ Both native CI jobs invoke bootstrap immediately after cache restore. Workspace-
 
 ## Hosted workflow
 
-`.github/workflows/ci.yml` triggers on push, pull request and explicit dispatch with contents-read permission:
+[CI](../.github/workflows/ci.yml) runs on pushes, pull requests and manual dispatch. Jobs have read-only repository contents access, a 45-minute timeout and a single Cargo build worker. Actions use commit pins and checkout leaves no Git credentials behind. Run `actionlint .github/workflows/ci.yml` locally with actionlint installed to check workflow edits.
 
 | Job | Checks |
 |---|---|
-| Rust | Pinned toolchain, cache/bootstrap, fmt, strict Clippy, all-target tests, locked release build |
+| Rust | Pinned toolchain, cache/bootstrap, fmt, strict Clippy, all-target tests, locked release build, version and queue help smoke tests |
 | Strategy matrix | Locked Python install; isolated S001/S002/SML01/SSTRANGLE suites; v088–v093/design checks in SSTRANGLE |
-| Workspace-tools | Locked Python install, native bootstrap/build and storage/tool regressions |
+| Workspace-tools | Locked Python install, native bootstrap/build, canonical links and storage/tool regressions |
 | Audit | cargo-audit 0.22.2 installed locked; audit committed dependency lock without advisory suppression |
 
 No CD target exists. Build artifacts do not deploy a service. The native-cache fix's [seven-job hosted run](https://github.com/victor000000/qc_work/actions/runs/42367520420) passed at exact SHA `8c29672d76968b1bd18c31fb3bc3dc33d75d3c2e`. Those are dated results, not a guarantee for a later documentation commit. Prior local suites recorded 749 Python and 75 Rust passes; two private-credential/cloud Rust tests were intentionally ignored.

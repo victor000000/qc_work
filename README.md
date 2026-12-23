@@ -15,15 +15,25 @@ The executor is **1.2.0**, the custom-axis feature engine is **0.9.0**, and the 
 
 ## Install and verify locally
 
-Use a Linux filesystem and Python 3.12 virtual environment, including inside WSL. Prerequisites are Rustup, a C toolchain, and uv. Docker is unnecessary for this workflow. Run from the checkout root:
+Use Linux or Ubuntu under WSL with the checkout on the Linux filesystem. Install Git, Rustup, a C toolchain and uv. Setup selects Python 3.12 and Rust 1.95.0. Allow registry and GitHub release downloads for the initial build, including the pinned DuckDB library.
 
 ```bash
+git clone https://github.com/victor000000/qc_work.git
+cd qc_work
+export CARGO_BUILD_JOBS=1
 bash scripts/setup.sh
+./target/release/qc-backtest-server --version
+./target/release/qc-backtest-server queue --help
 bash scripts/check.sh
-./target/release/qc-backtest-server --help
 ```
 
-Setup installs the locked Python stack and editable workspace/strategy packages, then builds the release executor. The check script runs offline unit/regression suites and native writer integration; dependency installation and DuckDB bootstrap can need public registry/release downloads. It submits no QC jobs. Explicit credentialed cloud tests stay ignored. The pinned DuckDB dependency setup is rerun after Cargo cache restore to repair missing native libraries; see [CI](docs/CI_CD.md).
+Expect the executor version and Git revision, then the queue options. Help exits before inserting work. Setup installs the locked Python dependencies and editable packages in `.venv` and builds the release binary. Checks use synthetic fixtures, mock HTTP and temporary databases. Leave credentials unset and the two cloud tests ignored.
+
+For a quick documentation check after setup, run `.venv/bin/python scripts/check_docs.py`. See [CI and troubleshooting](docs/CI_CD.md) for the full suite and cache recovery.
+
+### Before using a real queue
+
+Choose a dedicated runtime directory with `--data-dir` or `QC_DATA_DIR` (the flag wins, default `data`). Read [configuration](docs/CONFIGURATION.md) before creating a schema or assigning projects. A running server can submit queued work immediately. The [CLI reference](USAGE.md) lists each command's effects.
 
 ## Workspace map
 

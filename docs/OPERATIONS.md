@@ -23,6 +23,8 @@ flowchart TD
   D -->|Valid complete result| G[Atomic metrics and queue completion]
 ```
 
+When a read returns a nonempty backtest ID or a nonzero project ID, each must match the saved execution. Polling backs off on a mismatch and retries the same read within the original timeout. A response with `success: false` cannot complete a poll even if it includes a completed result. Recovery stops on an identity mismatch and preserves the running row. Older responses can omit IDs, so a successful read alone cannot prove identity when both are absent.
+
 A reported native runtime error marks the queue row failed; a confirmed missing remote record can be requeued. A failed read is not a failed backtest. Preserve remote identity and publication evidence before diagnosing retries. Ambiguous create responses are not blindly replayed. Retry resets old execution/result fields while retaining requested project pins; it is a new execution, not a continuation of old evidence.
 
 SIGINT/SIGTERM stop acquisition, allow up to 30 seconds for preparation and two minutes for collection, and leave unfinished work recoverable. Confirm terminal cloud state before any deliberate lifecycle changes. The source/test contracts are described in [architecture](ARCHITECTURE.md).
